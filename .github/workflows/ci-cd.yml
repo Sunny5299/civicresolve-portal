@@ -63,6 +63,7 @@ jobs:
           python manage.py makemigrations --noinput
           python manage.py migrate --noinput
           python manage.py test complaints_api --verbosity=2
+
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
@@ -78,8 +79,15 @@ jobs:
           npm install
           npm run build
 
-  cd-deploy:
-    name: CD — Deploy to Production Server (Only After CI Passes)
+      - name: Upload Built Frontend Artifact (Only When Tests & Build Pass)
+        uses: actions/upload-artifact@v4
+        with:
+          name: civicresolve-frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+
+  cd-package-release:
+    name: CD — Package Verified Release Artifact in GitHub Actions
     needs: ci-validate-and-test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && success()
     runs-on: ubuntu-latest
@@ -88,20 +96,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy via SSH to Production Server
+      - name: Download Built Frontend Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: civicresolve-frontend-dist
+          path: frontend/dist
+
+      - name: Create Release Bundle Archive
         run: |
-          echo "All CI test cases passed. Triggering production deployment..."
-          mkdir -p ~/.ssh
-          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          TARGET_DIR="${APP_DIR:-/opt/civicresolve-portal}"
-          TARGET_PORT="${DEPLOY_PORT:-22}"
-          ssh -i ~/.ssh/deploy_key -p "$TARGET_PORT" -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" << EOF
-            set -e
-            mkdir -p "$TARGET_DIR"
-            cd "$TARGET_DIR"
-            git pull origin main
-            docker compose up -d --build
-            docker compose exec -T backend python manage.py migrate --noinput
-            docker compose exec -T backend python manage.py seed_data
-          EOF
+          tar -czf civicresolve-release.tar.gz \
+            --exclude='.git' \
+            --exclude='frontend/node_modules' \
+            --exclude='backend/.venv' \
+            --exclude='backend/venv' \
+            --exclude='backend/__pycache__' \
+            --exclude='backend/db.sqlite3' \
+            .
+
+      - name: Upload Release Bundle to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: civicresolve-release-bundle
+          path: civicresolve-release.tar.gz
