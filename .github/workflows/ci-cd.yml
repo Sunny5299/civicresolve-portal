@@ -117,4 +117,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: civicresolve-release-bundle
-          path: civicresolve-release.tar.gz
+          path: /tmp/civicresolve-release.tar.gz
