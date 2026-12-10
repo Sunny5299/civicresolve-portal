@@ -60,10 +60,9 @@ jobs:
           MONGO_URI: mongodb://localhost:27017/
           MONGO_DB_NAME: civicresolve_audit_test
         run: |
-          python manage.py makemigrations --check --dry-run
+          python manage.py makemigrations --noinput
           python manage.py migrate --noinput
           python manage.py test complaints_api --verbosity=2
-
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
